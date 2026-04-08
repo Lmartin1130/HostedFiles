@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PA Dam Safety — Power BI Dashboard</title>
+<style>
+/* ── Power BI design tokens ────────────────────────────────────────────── */
+:root {
+  --pbi-nav:       #1B1A19;
+  --pbi-nav2:      #252423;
+  --pbi-canvas:    #F3F2F1;
+  --pbi-card:      #FFFFFF;
+  --pbi-accent:    #F2C811;
+  --pbi-accent2:   #E8A000;
+  --pbi-blue:      #118DFF;
+  --pbi-blue2:     #0B6FD4;
+  --pbi-text:      #252423;
+  --pbi-text2:     #605E5C;
+  --pbi-text3:     #A19F9D;
+  --pbi-border:    #EDEBE9;
+  --pbi-border2:   #D2D0CE;
+  --pbi-red:       #E81123;
+  --pbi-orange:    #FF8C00;
+  --pbi-green:     #107C10;
+  --pbi-teal:      #008272;
+  --pbi-purple:    #5C2D91;
+  --pbi-shadow:    rgba(0,0,0,0.08);
+  --pbi-shadow2:   rgba(0,0,0,0.16);
+  --cat1:          #C50F1F;
+  --cat2:          #F7630C;
+  --cat3:          #107C10;
+  --eap-ok:        #107C10;
+  --eap-pend:      #F7630C;
+  --eap-none:      #C50F1F;
+  --nav-w:         48px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;color:var(--pbi-text)}
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+.shell{display:flex;height:100vh;overflow:hidden}
+
+/* ── Left nav rail ─────────────────────────────────────────────────────── */
+.nav-rail{
+  width:var(--nav-w);background:var(--pbi-nav);
+  display:flex;flex-direction:column;align-items:center;
+  padding:6px 0;flex-shrink:0;z-index:100;
+  border-right:1px solid #333;
+}
+.nav-logo{
+  width:32px;height:32px;margin:4px 0 12px;
+  display:flex;align-items:center;justify-content:center;
+}
+.nav-logo svg{width:28px;height:28px}
+.nav-btn{
+  width:40px;height:40px;border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;margin:2px 0;color:#C8C6C4;
+  transition:background .15s,color .15s;position:relative;
+}
+.nav-btn:hover{background:#323130;color:#FFFFFF}
+.nav-btn.active{background:var(--pbi-accent);color:#000}
+.nav-btn svg{width:18px;height:18px}
+.nav-sep{width:28px;height:1px;background:#3B3A39;margin:6px 0}
+.nav-bottom{margin-top:auto}
+
+/* ── Top ribbon ─────────────────────────────────────────────────────────── */
+.main-area{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--pbi-canvas)}
+.ribbon{
+  height:44px;background:var(--pbi-card);
+  border-bottom:1px solid var(--pbi-border2);
+  display:flex;align-items:center;padding:0 12px;gap:0;
+  flex-shrink:0;
+}
+.ribbon-title{
+  font-size:13px;font-weight:600;color:var(--pbi-text);
+  padding:0 16px 0 4px;border-right:1px solid var(--pbi-border2);
+  margin-right:8px;white-space:nowrap;
+}
+.ribbon-title span{color:var(--pbi-text2);font-weight:400;font-size:11px;margin-left:4px}
+.page-tabs{display:flex;align-items:stretch;height:100%;gap:0;flex:1}
+.page-tab{
+  padding:0 16px;font-size:12px;font-weight:500;
+  cursor:pointer;color:var(--pbi-text2);
+  border-bottom:3px solid transparent;
+  display:flex;align-items:center;white-space:nowrap;
+  transition:color .15s,border-color .15s;
+  user-select:none;
+}
+.page-tab:hover{color:var(--pbi-text);border-color:var(--pbi-border2)}
+.page-tab.active{color:var(--pbi-accent2);border-color:var(--pbi-accent2);font-weight:600}
+.ribbon-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.ribbon-btn{
+  padding:4px 10px;font-size:11px;border-radius:2px;
+  border:1px solid var(--pbi-border2);background:transparent;
+  color:var(--pbi-text2);cursor:pointer;transition:all .15s;
+}
+.ribbon-btn:hover{background:var(--pbi-border);color:var(--pbi-text)}
+.ribbon-btn.primary{background:var(--pbi-accent);border-color:var(--pbi-accent);color:#000;font-weight:600}
+.ribbon-btn.primary:hover{background:var(--pbi-accent2)}
+.filter-indicator{
+  display:flex;align-items:center;gap:4px;font-size:11px;
+  color:var(--pbi-text2);padding:3px 8px;
+  border-radius:2px;background:var(--pbi-border);
+}
+.filter-dot{width:6px;height:6px;border-radius:50%;background:var(--pbi-blue)}
+
+/* ── Canvas ─────────────────────────────────────────────────────────────── */
+.canvas{flex:1;overflow:auto;padding:10px;display:none}
+.canvas.active{display:block}
+
+/* ── Filter pane (collapsible) ──────────────────────────────────────────── */
+.layout-row{display:flex;gap:10px;height:calc(100vh - 44px);overflow:hidden}
+.filter-pane{
+  width:200px;flex-shrink:0;background:var(--pbi-card);
+  border:1px solid var(--pbi-border2);border-radius:4px;
+  overflow-y:auto;display:flex;flex-direction:column;
+}
+.filter-pane.collapsed{width:32px;overflow:hidden}
+.fp-hdr{
+  padding:8px 10px;border-bottom:1px solid var(--pbi-border);
+  font-size:11px;font-weight:600;color:var(--pbi-text2);
+  text-transform:uppercase;letter-spacing:.05em;
+  display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.fp-hdr:hover{background:var(--pbi-border)}
+.fp-collapse-btn{color:var(--pbi-text3);font-size:10px}
+.fp-section{padding:8px 10px;border-bottom:1px solid var(--pbi-border)}
+.fp-section-title{font-size:10px;font-weight:600;color:var(--pbi-text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.fp-chip-group{display:flex;flex-direction:column;gap:3px}
+.fp-chip{
+  padding:4px 8px;border-radius:2px;font-size:11px;
+  cursor:pointer;display:flex;align-items:center;gap:6px;
+  border:1px solid var(--pbi-border2);color:var(--pbi-text2);
+  background:transparent;transition:all .12s;user-select:none;
+}
+.fp-chip:hover{background:var(--pbi-border);border-color:var(--pbi-border2)}
+.fp-chip.on{background:#EFF6FF;border-color:var(--pbi-blue);color:var(--pbi-blue2);font-weight:600}
+.fp-chip.on .fp-chip-dot{border-color:var(--pbi-blue)}
+.fp-chip.on .fp-chip-dot::after{display:block}
+.fp-chip-dot{
+  width:12px;height:12px;border-radius:2px;border:1.5px solid var(--pbi-border2);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+}
+.fp-chip-dot::after{content:'✓';font-size:8px;color:var(--pbi-blue);display:none;font-weight:bold}
+.fp-chip-count{margin-left:auto;font-size:10px;color:var(--pbi-text3)}
+.fp-clear{
+  margin:6px 10px;padding:4px 8px;font-size:11px;border-radius:2px;
+  border:1px solid var(--pbi-border2);background:transparent;
+  color:var(--pbi-text2);cursor:pointer;text-align:center;
+}
+.fp-clear:hover{background:var(--pbi-border)}
+.fp-search{
+  margin:6px 10px 4px;padding:4px 8px;font-size:11px;
+  border:1px solid var(--pbi-border2);border-radius:2px;
+  color:var(--pbi-text);outline:none;width:calc(100% - 20px);
+}
+.fp-search:focus{border-color:var(--pbi-blue)}
+
+/* ── Report canvas ──────────────────────────────────────────────────────── */
+.report-canvas{flex:1;overflow:auto;padding:0;position:relative}
+.report-grid{padding:10px;display:grid;gap:8px}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-1{grid-template-columns:1fr}
+
+/* ── Visual cards (Power BI style) ─────────────────────────────────────── */
+.visual{
+  background:var(--pbi-card);border:1px solid var(--pbi-border2);
+  border-radius:4px;padding:12px 14px;position:relative;
+  box-shadow:0 1px 3px var(--pbi-shadow);
+  transition:box-shadow .15s;overflow:hidden;
+}
+.visual:hover{box-shadow:0 2px 8px var(--pbi-shadow2)}
+.visual:hover .visual-menu{opacity:1}
+.visual-menu{
+  position:absolute;top:6px;right:6px;opacity:0;
+  display:flex;gap:2px;transition:opacity .15s;z-index:10;
+}
+.vm-btn{
+  width:22px;height:22px;border-radius:2px;background:var(--pbi-card);
+  border:1px solid var(--pbi-border2);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;color:var(--pbi-text2);font-size:10px;
+}
+.vm-btn:hover{background:var(--pbi-border);color:var(--pbi-text)}
+.visual-title{
+  font-size:11px;font-weight:600;color:var(--pbi-text2);
+  text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.visual-subtitle{font-size:10px;color:var(--pbi-text3);margin-top:-6px;margin-bottom:8px}
+
+/* ── KPI card ──────────────────────────────────────────────────────────── */
+.kpi-val{font-size:32px;font-weight:300;color:var(--pbi-text);line-height:1;margin-bottom:2px}
+.kpi-val.accent{color:var(--pbi-accent2)}
+.kpi-val.green{color:var(--pbi-green)}
+.kpi-val.red{color:var(--pbi-red)}
+.kpi-val.blue{color:var(--pbi-blue2)}
+.kpi-label{font-size:11px;color:var(--pbi-text2)}
+.kpi-delta{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:10px;margin-top:4px;padding:2px 6px;border-radius:2px;
+}
+.kpi-delta.up{background:#DFF6DD;color:#107C10}
+.kpi-delta.down{background:#FDE7E9;color:#C50F1F}
+.kpi-delta.warn{background:#FFF4CE;color:#835C00}
+
+/* ── Donut chart ───────────────────────────────────────────────────────── */
+.donut-wrap{display:flex;align-items:center;gap:12px}
+.donut-svg{flex-shrink:0}
+.donut-legend{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dl-row{display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:2px;padding:2px 4px;transition:background .1s}
+.dl-row:hover{background:var(--pbi-border)}
+.dl-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.dl-label{font-size:11px;color:var(--pbi-text2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-val{font-size:11px;font-weight:600;color:var(--pbi-text);margin-left:auto}
+.dl-pct{font-size:10px;color:var(--pbi-text3);margin-left:4px}
+
+/* ── Bar chart ─────────────────────────────────────────────────────────── */
+.bar-chart{display:flex;flex-direction:column;gap:5px}
+.bar-row{display:flex;align-items:center;gap:6px;cursor:pointer}
+.bar-row:hover .bar-bg{background:#EFF6FF}
+.bar-label{font-size:11px;color:var(--pbi-text2);width:105px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.bar-bg{flex:1;height:18px;background:var(--pbi-border);border-radius:2px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:2px;transition:width .4s cubic-bezier(.4,0,.2,1)}
+.bar-val{position:absolute;right:5px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:600;color:var(--pbi-text)}
+.bar-val.light{color:#fff}
+.bar-count{font-size:11px;font-weight:600;color:var(--pbi-text);width:24px;text-align:right;flex-shrink:0}
+
+/* ── Column chart ──────────────────────────────────────────────────────── */
+.col-chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-bottom:18px;position:relative}
+.col-chart::after{content:'';position:absolute;bottom:18px;left:0;right:0;height:1px;background:var(--pbi-border2)}
+.col-wrap{display:flex;flex-direction:column;align-items:center;flex:1;height:100%;justify-content:flex-end;cursor:pointer}
+.col-wrap:hover .col-bar{filter:brightness(1.12)}
+.col-bar{width:100%;border-radius:2px 2px 0 0;transition:height .4s cubic-bezier(.4,0,.2,1);min-height:2px}
+.col-lbl{font-size:9px;color:var(--pbi-text3);margin-top:3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.col-val{font-size:9px;color:var(--pbi-text2);margin-bottom:1px;font-weight:600}
+
+/* ── Stacked bar ────────────────────────────────────────────────────────── */
+.stacked-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;cursor:pointer}
+.stacked-label{font-size:11px;color:var(--pbi-text2);width:90px;flex-shrink:0;text-align:right}
+.stacked-bar{flex:1;height:20px;display:flex;border-radius:2px;overflow:hidden}
+.stacked-seg{height:100%;transition:width .4s cubic-bezier(.4,0,.2,1);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;overflow:hidden}
+.stacked-seg:first-child{border-radius:2px 0 0 2px}
+.stacked-seg:last-child{border-radius:0 2px 2px 0}
+.stacked-legend{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap}
+.sl-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--pbi-text2)}
+.sl-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* ── Table visual ──────────────────────────────────────────────────────── */
+.tbl-visual{width:100%;border-collapse:collapse;font-size:11px}
+.tbl-visual th{
+  background:var(--pbi-border);color:var(--pbi-text2);
+  font-weight:600;font-size:10px;text-transform:uppercase;
+  letter-spacing:.04em;padding:6px 8px;text-align:left;
+  border-bottom:2px solid var(--pbi-border2);white-space:nowrap;
+  cursor:pointer;user-select:none;
+}
+.tbl-visual th:hover{background:var(--pbi-border2)}
+.tbl-visual td{
+  padding:5px 8px;border-bottom:1px solid var(--pbi-border);
+  color:var(--pbi-text);vertical-align:middle;
+}
+.tbl-visual tr:hover td{background:#F8F9FA}
+.tbl-visual tr.highlighted td{background:#EFF6FF}
+.pill{
+  display:inline-block;padding:2px 7px;border-radius:10px;
+  font-size:10px;font-weight:600;white-space:nowrap;
+}
+.pill-red{background:#FDE7E9;color:#C50F1F}
+.pill-orange{background:#FFF4CE;color:#835C00}
+.pill-green{background:#DFF6DD;color:#107C10}
+.pill-blue{background:#EFF6FF;color:#0B6FD4}
+.pill-purple{background:#F4ECF7;color:#5C2D91}
+.pill-gray{background:#F3F2F1;color:#605E5C}
+
+/* ── Map placeholder ────────────────────────────────────────────────────── */
+.map-visual{position:relative;overflow:hidden;background:#E8F0E8;border-radius:2px}
+.map-svg{width:100%;height:100%}
+
+/* ── Tooltip ─────────────────────────────────────────────────────────────── */
+#tooltip{
+  position:fixed;background:var(--pbi-nav);color:#fff;
+  padding:6px 10px;border-radius:3px;font-size:11px;
+  pointer-events:none;z-index:9999;display:none;
+  box-shadow:0 4px 12px rgba(0,0,0,.3);max-width:220px;line-height:1.5;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--pbi-border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--pbi-text3)}
+
+/* ── Selection highlight ─────────────────────────────────────────────────── */
+.visual.selected-visual{border-color:var(--pbi-blue);box-shadow:0 0 0 1px var(--pbi-blue),0 2px 8px var(--pbi-shadow2)}
+.dimmed{opacity:.35;transition:opacity .2s}
+
+/* ── Status badge ─────────────────────────────────────────────────────────── */
+.sb{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:2px 7px;border-radius:2px}
+.sb::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sb-approved{background:#DFF6DD;color:#107C10}.sb-approved::before{background:#107C10}
+.sb-review{background:#FFF4CE;color:#835C00}.sb-review::before{background:#F7630C}
+.sb-revision{background:#FDE7E9;color:#C50F1F}.sb-revision::before{background:#C50F1F}
+.sb-submitted{background:#F4ECF7;color:#5C2D91}.sb-submitted::before{background:#5C2D91}
+.sb-draft{background:#EFF6FF;color:#0B6FD4}.sb-draft::before{background:#118DFF}
+.sb-not_started{background:#F3F2F1;color:#605E5C}.sb-not_started::before{background:#A19F9D}
+</style>
+</head>
+<body>
+
+<div id="tooltip"></div>
+
+<div class="shell">
+  <!-- ── Nav rail ──────────────────────────────────────────────────────── -->
+  <nav class="nav-rail">
+    <div class="nav-logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <rect width="24" height="24" rx="3" fill="#F2C811"/>
+        <path d="M5 17L9 9l4 6 3-4 3 5" stroke="#1B1A19" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="nav-btn active" title="Report" onclick="setNav(this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z"/></svg>
+    </div>
+    <div class="nav-btn" title="Data" onclick="setNav(this)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 4.69 2 8v8c0 3.31 4.48 6 10 6s10-2.69 10-6V8c0-3.31-4.48-6-10-6zm0 2c4.42 0 8 2.02 8 4s-3.58 4-8 4-8-2.02-8-4 3.58-4 8-4zm0 16c-4.42 0-8-2.02-8-4v-2.26C5.43 15.15 8.54 16 12 16s6.57-.85 8-2.26V16c0 1.98-3.58 4-8 4zm0-6c-4.42 0-8-2.02-8-4V8.26C5.43 9.15 8.54 10 12 10s6.57-.85 8-2.26V10c0 1.98-3.58 4-8 4z"/></svg>
+    </div>
+    <div class="nav-sep"></div>
+    <div class="nav-btn" title="Filters">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+    </div>
+    <div class="nav-btn nav-bottom" title="Settings">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+    </div>
+  </nav>
+
+  <!-- ── Main area ─────────────────────────────────────────────────────── -->
+  <div class="main-area">
+    <!-- Ribbon -->
+    <div class="ribbon">
+      <div class="ribbon-title">PA Dam Safety — EAP Dashboard <span>PA DEP · Division of Dam Safety</span></div>
+      <div class="page-tabs" id="pageTabs">
+        <div class="page-tab active" data-page="overview" onclick="setPage('overview',this)">Overview</div>
+        <div class="page-tab" data-page="eap" onclick="setPage('eap',this)">EAP Status</div>
+        <div class="page-tab" data-page="hazard" onclick="setPage('hazard',this)">Hazard Analysis</div>
+        <div class="page-tab" data-page="registry" onclick="setPage('registry',this)">Dam Registry</div>
+      </div>
+      <div class="ribbon-right">
+        <div class="filter-indicator" id="filterIndicator" style="display:none">
+          <div class="filter-dot"></div>
+          <span id="filterText">Filtered</span>
+        </div>
+        <button class="ribbon-btn" onclick="clearAllFilters()">Clear filters</button>
+        <button class="ribbon-btn primary" onclick="exportCSV()">Export data</button>
+      </div>
+    </div>
+
+    <!-- Pages -->
+    <div class="layout-row">
+      <!-- Filter pane -->
+      <div class="filter-pane" id="filterPane">
+        <div class="fp-hdr" onclick="toggleFilterPane()">
+          <span>Filters</span><span class="fp-collapse-btn">◀</span>
+        </div>
+        <input class="fp-search" type="text" id="fpSearch" placeholder="🔍 Search dam..." oninput="applySearch(this.value)">
+        <div class="fp-section">
+          <div class="fp-section-title">Hazard Category</div>
+          <div class="fp-chip-group" id="fpHazard">
+            <div class="fp-chip on" data-filter="hazard" data-val="1" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span style="color:#C50F1F;font-weight:600">Cat 1 – High</span><span class="fp-chip-count" id="cnt-h1"></span>
+            </div>
+            <div class="fp-chip on" data-filter="hazard" data-val="2" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span style="color:#835C00">Cat 2 – Significant</span><span class="fp-chip-count" id="cnt-h2"></span>
+            </div>
+            <div class="fp-chip on" data-filter="hazard" data-val="3" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span style="color:#107C10">Cat 3 – Low</span><span class="fp-chip-count" id="cnt-h3"></span>
+            </div>
+          </div>
+        </div>
+        <div class="fp-section">
+          <div class="fp-section-title">EAP Filing Status</div>
+          <div class="fp-chip-group" id="fpEAP">
+            <div class="fp-chip on" data-filter="eap" data-val="current" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Current</span><span class="fp-chip-count" id="cnt-ec"></span>
+            </div>
+            <div class="fp-chip on" data-filter="eap" data-val="pending" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Pending</span><span class="fp-chip-count" id="cnt-ep"></span>
+            </div>
+            <div class="fp-chip on" data-filter="eap" data-val="none" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Not Filed</span><span class="fp-chip-count" id="cnt-en"></span>
+            </div>
+          </div>
+        </div>
+        <div class="fp-section">
+          <div class="fp-section-title">Workflow Status</div>
+          <div class="fp-chip-group" id="fpStatus">
+            <div class="fp-chip on" data-filter="status" data-val="approved" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Approved</span><span class="fp-chip-count" id="cnt-sa"></span>
+            </div>
+            <div class="fp-chip on" data-filter="status" data-val="in_review" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>In Review</span><span class="fp-chip-count" id="cnt-sir"></span>
+            </div>
+            <div class="fp-chip on" data-filter="status" data-val="submitted" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Submitted</span><span class="fp-chip-count" id="cnt-ss"></span>
+            </div>
+            <div class="fp-chip on" data-filter="status" data-val="revision" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Revision Req.</span><span class="fp-chip-count" id="cnt-srv"></span>
+            </div>
+            <div class="fp-chip on" data-filter="status" data-val="draft" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Draft</span><span class="fp-chip-count" id="cnt-sd"></span>
+            </div>
+            <div class="fp-chip on" data-filter="status" data-val="not_started" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Not Started</span><span class="fp-chip-count" id="cnt-sns"></span>
+            </div>
+          </div>
+        </div>
+        <div class="fp-section">
+          <div class="fp-section-title">Owner Type</div>
+          <div class="fp-chip-group" id="fpOwner">
+            <div class="fp-chip on" data-filter="owner" data-val="USACE" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>USACE</span><span class="fp-chip-count" id="cnt-ou"></span>
+            </div>
+            <div class="fp-chip on" data-filter="owner" data-val="State" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>State</span><span class="fp-chip-count" id="cnt-os"></span>
+            </div>
+            <div class="fp-chip on" data-filter="owner" data-val="Municipal" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Municipal</span><span class="fp-chip-count" id="cnt-om"></span>
+            </div>
+            <div class="fp-chip on" data-filter="owner" data-val="Private" onclick="toggleChip(this)">
+              <div class="fp-chip-dot"></div><span>Private</span><span class="fp-chip-count" id="cnt-op"></span>
+            </div>
+          </div>
+        </div>
+        <button class="fp-clear" onclick="clearAllFilters()">Clear all filters</button>
+      </div>
+
+      <!-- Report area -->
+      <div class="report-canvas">
+        <!-- PAGE: Overview -->
+        <div class="canvas active" id="page-overview">
+          <div class="report-grid grid-4" style="grid-template-rows:auto">
+            <!-- KPI row -->
+            <div class="visual" id="kpi-total">
+              <div class="visual-title">Total Dams</div>
+              <div class="kpi-val" id="kv-total">45</div>
+              <div class="kpi-label">Registered in PA DEP inventory</div>
+            </div>
+            <div class="visual" id="kpi-hh">
+              <div class="visual-title">High Hazard (Cat 1)</div>
+              <div class="kpi-val red" id="kv-hh">0</div>
+              <div class="kpi-label">Category 1 dams</div>
+              <div class="kpi-delta warn" id="kd-hh"></div>
+            </div>
+            <div class="visual" id="kpi-approved">
+              <div class="visual-title">EAP Approved</div>
+              <div class="kpi-val green" id="kv-approved">0</div>
+              <div class="kpi-label">Current approved EAPs</div>
+              <div class="kpi-delta up" id="kd-compliance"></div>
+            </div>
+            <div class="visual" id="kpi-action">
+              <div class="visual-title">Action Required</div>
+              <div class="kpi-val red" id="kv-action">0</div>
+              <div class="kpi-label">Not started or revision req.</div>
+              <div class="kpi-delta down" id="kd-action" style="display:none"></div>
+            </div>
+
+            <!-- Row 2: Charts -->
+            <div class="visual" style="grid-column:span 2">
+              <div class="visual-title">EAP Workflow Status</div>
+              <div class="visual-subtitle">Count by workflow stage</div>
+              <div class="bar-chart" id="chart-workflow"></div>
+              <div class="visual-menu"><div class="vm-btn" title="Expand">⤢</div><div class="vm-btn" title="More">⋯</div></div>
+            </div>
+            <div class="visual">
+              <div class="visual-title">Hazard Category</div>
+              <div class="donut-wrap">
+                <svg class="donut-svg" width="110" height="110" viewBox="0 0 110 110" id="donut-hazard"></svg>
+                <div class="donut-legend" id="legend-hazard"></div>
+              </div>
+              <div class="visual-menu"><div class="vm-btn">⋯</div></div>
+            </div>
+            <div class="visual">
+              <div class="visual-title">EAP Filing Status</div>
+              <div class="donut-wrap">
+                <svg class="donut-svg" width="110" height="110" viewBox="0 0 110 110" id="donut-eap"></svg>
+                <div class="donut-legend" id="legend-eap"></div>
+              </div>
+              <div class="visual-menu"><div class="vm-btn">⋯</div></div>
+            </div>
+
+            <!-- Row 3 -->
+            <div class="visual" style="grid-column:span 2">
+              <div class="visual-title">EAP Status by Hazard Category</div>
+              <div class="visual-subtitle">Stacked — Current / Pending / Not Filed</div>
+              <div id="chart-stacked"></div>
+              <div class="stacked-legend">
+                <div class="sl-item"><div class="sl-dot" style="background:#107C10"></div>EAP Current</div>
+                <div class="sl-item"><div class="sl-dot" style="background:#F7630C"></div>EAP Pending</div>
+                <div class="sl-item"><div class="sl-dot" style="background:#C50F1F"></div>Not Filed</div>
+              </div>
+            </div>
+            <div class="visual">
+              <div class="visual-title">Owner Type</div>
+              <div class="donut-wrap">
+                <svg class="donut-svg" width="110" height="110" viewBox="0 0 110 110" id="donut-owner"></svg>
+                <div class="donut-legend" id="legend-owner"></div>
+              </div>
+            </div>
+            <div class="visual">
+              <div class="visual-title">Height Distribution</div>
+              <div class="visual-subtitle">Number of dams by height class</div>
+              <div class="col-chart" id="chart-height"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE: EAP Status -->
+        <div class="canvas" id="page-eap">
+          <div class="report-grid grid-3">
+            <div class="visual">
+              <div class="visual-title">Workflow Status Breakdown</div>
+              <div class="bar-chart" id="chart-workflow-eap"></div>
+            </div>
+            <div class="visual" style="grid-column:span 2">
+              <div class="visual-title">Dams Built by Decade</div>
+              <div class="visual-subtitle">Construction activity</div>
+              <div class="col-chart" id="chart-decade" style="height:130px"></div>
+            </div>
+            <div class="visual" style="grid-column:span 3">
+              <div class="visual-title">⚠ High-Hazard Dams Requiring EAP Action</div>
+              <div class="visual-subtitle">Category 1 dams with Not Started, Revision Required, or No EAP Filed</div>
+              <table class="tbl-visual" id="tbl-action">
+                <thead><tr>
+                  <th>DEP ID</th><th>Dam Name</th><th>County</th>
+                  <th>Owner</th><th>Height</th>
+                  <th>EAP Status</th><th>Workflow</th><th>Notes</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE: Hazard Analysis -->
+        <div class="canvas" id="page-hazard">
+          <div class="report-grid grid-2">
+            <div class="visual">
+              <div class="visual-title">Hazard × EAP Filing — Stacked</div>
+              <div id="chart-haz-stacked"></div>
+              <div class="stacked-legend">
+                <div class="sl-item"><div class="sl-dot" style="background:#107C10"></div>Current</div>
+                <div class="sl-item"><div class="sl-dot" style="background:#F7630C"></div>Pending</div>
+                <div class="sl-item"><div class="sl-dot" style="background:#C50F1F"></div>Not Filed</div>
+              </div>
+            </div>
+            <div class="visual">
+              <div class="visual-title">Dams by Owner Type</div>
+              <div class="bar-chart" id="chart-owner-bar"></div>
+            </div>
+            <div class="visual" style="grid-column:span 2">
+              <div class="visual-title">All Dams — Hazard Summary Table</div>
+              <table class="tbl-visual" id="tbl-hazard">
+                <thead><tr>
+                  <th>DEP ID</th><th>Dam Name</th><th>County</th><th>Hazard</th>
+                  <th>Height ft</th><th>Owner</th><th>EAP</th><th>Workflow</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE: Registry -->
+        <div class="canvas" id="page-registry">
+          <div class="report-grid grid-1">
+            <div class="visual">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                <div>
+                  <div class="visual-title" style="margin-bottom:0">Dam Registry</div>
+                  <div class="visual-subtitle" style="margin-top:2px">Showing <span id="reg-count">0</span> of 45 dams</div>
+                </div>
+                <input type="text" class="fp-search" style="width:200px;margin:0"
+                  placeholder="🔍 Search..." oninput="applySearch(this.value)">
+              </div>
+              <div style="overflow-x:auto">
+                <table class="tbl-visual" id="tbl-registry" style="min-width:900px">
+                  <thead><tr>
+                    <th onclick="sortTable('id')">DEP ID ↕</th>
+                    <th onclick="sortTable('name')">Dam Name ↕</th>
+                    <th onclick="sortTable('county')">County ↕</th>
+                    <th onclick="sortTable('hazard')">Hazard ↕</th>
+                    <th onclick="sortTable('height')">Height ft ↕</th>
+                    <th onclick="sortTable('owner')">Owner</th>
+                    <th onclick="sortTable('eap')">EAP Filing ↕</th>
+                    <th onclick="sortTable('status')">Workflow ↕</th>
+                    <th>Stream</th>
+                    <th onclick="sortTable('built')">Built ↕</th>
+                  </tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /report-canvas -->
+    </div><!-- /layout-row -->
+  </div><!-- /main-area -->
+</div><!-- /shell -->
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────
+const ALL_DAMS = [
+  {id:"D-001",name:"Kinzua Dam",county:"Warren/McKean",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Allegheny River",built:1965,height:179,size:"large",eap:"current",status:"approved",notes:"Controls Allegheny River flooding; Kinzua Reservoir"},
+  {id:"D-002",name:"Francis E. Walter Dam",county:"Luzerne",hazard:1,owner:"USACE Philadelphia District",otype:"USACE",phone:"(215) 656-6500",stream:"Lehigh River",built:1961,height:235,size:"large",eap:"current",status:"approved",notes:"Flood control on Lehigh River"},
+  {id:"D-003",name:"Alvin R. Bush Dam",county:"Clinton",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(410) 962-4545",stream:"Kettle Creek",built:1967,height:186,size:"large",eap:"current",status:"approved",notes:"Kettle Creek Lake recreational reservoir"},
+  {id:"D-004",name:"Raystown Dam",county:"Huntingdon",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(814) 658-3405",stream:"Raystown Branch Juniata River",built:1973,height:220,size:"large",eap:"current",status:"approved",notes:"Largest reservoir entirely in PA; 8,300 acres"},
+  {id:"D-005",name:"Cowanesque Lake Dam",county:"Tioga",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(607) 562-8267",stream:"Cowanesque River",built:1981,height:118,size:"large",eap:"pending",status:"in_review",notes:"Tioga County flood control; EAP update under PEMA review"},
+  {id:"D-006",name:"Tionesta Lake Dam",county:"Forest",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Tionesta Creek",built:1940,height:145,size:"large",eap:"current",status:"approved",notes:"Forest County; flood control & recreation"},
+  {id:"D-007",name:"Prompton Dam",county:"Wayne",hazard:1,owner:"USACE Philadelphia District",otype:"USACE",phone:"(215) 656-6500",stream:"West Branch Lackawaxen River",built:1960,height:130,size:"large",eap:"current",status:"approved",notes:"Lackawaxen watershed flood control"},
+  {id:"D-008",name:"Crooked Creek Lake Dam",county:"Armstrong",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Crooked Creek",built:1948,height:97,size:"medium",eap:"current",status:"approved",notes:"Armstrong County flood control"},
+  {id:"D-009",name:"East Branch Lake Dam",county:"Clarion",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"East Branch Clarion River",built:1952,height:143,size:"large",eap:"pending",status:"submitted",notes:"Clarion River watershed; EAP submitted"},
+  {id:"D-010",name:"Yellow Creek Lake Dam",county:"Indiana",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Yellow Creek",built:1974,height:108,size:"medium",eap:"current",status:"approved",notes:"Indiana County flood control"},
+  {id:"D-011",name:"Conemaugh River Lake Dam",county:"Indiana/Westmoreland",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Conemaugh River",built:1952,height:148,size:"large",eap:"current",status:"approved",notes:"Downstream of Johnstown flood site"},
+  {id:"D-012",name:"Sayers Dam",county:"Centre",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(814) 355-4575",stream:"Bald Eagle Creek",built:1969,height:97,size:"medium",eap:"current",status:"approved",notes:"Foster Joseph Sayers Reservoir"},
+  {id:"D-013",name:"Holtwood Dam",county:"Lancaster/York",hazard:1,owner:"PPL Holtwood LLC",otype:"Municipal",phone:"(717) 291-5600",stream:"Susquehanna River",built:1910,height:63,size:"large",eap:"current",status:"approved",notes:"Hydroelectric facility; Lake Aldred"},
+  {id:"D-014",name:"Conowingo Dam",county:"Lancaster",hazard:1,owner:"Exelon Generation LLC",otype:"Municipal",phone:"(610) 765-5950",stream:"Susquehanna River",built:1928,height:94,size:"large",eap:"current",status:"approved",notes:"Major hydroelectric; Susquehanna River terminus"},
+  {id:"D-015",name:"Safe Harbor Dam",county:"Lancaster/York",hazard:1,owner:"Safe Harbor Water Power Corp",otype:"Municipal",phone:"(717) 426-4141",stream:"Susquehanna River",built:1931,height:45,size:"medium",eap:"current",status:"approved",notes:"Hydroelectric"},
+  {id:"D-016",name:"Tobyhanna Depot Reservoir",county:"Monroe",hazard:2,owner:"Tobyhanna Army Depot",otype:"State",phone:"(570) 615-6012",stream:"Tobyhanna Creek",built:1918,height:35,size:"small",eap:"current",status:"approved",notes:"Military installation reservoir"},
+  {id:"D-017",name:"Lake Wallenpaupack Dam",county:"Pike/Wayne",hazard:1,owner:"PPL Electric Utilities",otype:"Municipal",phone:"(570) 226-4381",stream:"Wallenpaupack Creek",built:1926,height:62,size:"large",eap:"current",status:"approved",notes:"Largest man-made lake in PA; popular recreation"},
+  {id:"D-018",name:"Nesquehoning Dam",county:"Carbon",hazard:2,owner:"Panther Creek Partners",otype:"Private",phone:"(570) 645-3200",stream:"Nesquehoning Creek",built:1912,height:67,size:"medium",eap:"pending",status:"in_review",notes:"Former mining reservoir; EAP in DEP review"},
+  {id:"D-019",name:"Beltzville Dam",county:"Carbon",hazard:1,owner:"USACE Philadelphia District",otype:"USACE",phone:"(215) 656-6500",stream:"Wild Creek",built:1972,height:204,size:"large",eap:"current",status:"approved",notes:"Beltzville State Park"},
+  {id:"D-020",name:"Tioga-Hammond Dam",county:"Tioga",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(607) 562-8267",stream:"Tioga River",built:1981,height:148,size:"large",eap:"current",status:"approved",notes:"Twin dams; flood control and recreation"},
+  {id:"D-021",name:"Maiden Creek Dam",county:"Berks",hazard:2,owner:"PA American Water",otype:"Municipal",phone:"(800) 565-7292",stream:"Maiden Creek",built:1956,height:42,size:"medium",eap:"current",status:"approved",notes:"Municipal water supply for Reading area"},
+  {id:"D-022",name:"Blue Marsh Lake Dam",county:"Berks",hazard:1,owner:"USACE Philadelphia District",otype:"USACE",phone:"(610) 376-6337",stream:"Tulpehocken Creek",built:1979,height:112,size:"large",eap:"current",status:"approved",notes:"Blue Marsh Lake; Berks County"},
+  {id:"D-023",name:"Nockamixon Dam",county:"Bucks",hazard:1,owner:"PADCNR",otype:"State",phone:"(215) 529-7300",stream:"Tohickon Creek",built:1973,height:118,size:"large",eap:"current",status:"approved",notes:"Nockamixon State Park; 5,286-acre lake"},
+  {id:"D-024",name:"Prompton State Park Dam",county:"Wayne",hazard:2,owner:"PADCNR",otype:"State",phone:"(570) 253-8060",stream:"W. Branch Lackawaxen",built:1960,height:94,size:"medium",eap:"current",status:"approved",notes:"State park recreation area"},
+  {id:"D-025",name:"Ontelaunee Reservoir Dam",county:"Berks",hazard:2,owner:"City of Reading",otype:"Municipal",phone:"(610) 655-6200",stream:"Ontelaunee Creek",built:1929,height:38,size:"medium",eap:"current",status:"approved",notes:"Reading municipal water supply"},
+  {id:"D-026",name:"Geist Dam",county:"Luzerne",hazard:3,owner:"PA American Water",otype:"Municipal",phone:"(800) 565-7292",stream:"Solomon Creek",built:1951,height:28,size:"small",eap:"current",status:"approved",notes:"Wilkes-Barre area water supply"},
+  {id:"D-027",name:"Lake Harmony Dam",county:"Carbon",hazard:3,owner:"Lake Harmony Associates",otype:"Private",phone:"(570) 722-1100",stream:"Mud Run",built:1974,height:24,size:"small",eap:"none",status:"not_started",notes:"NOV issued 2023-09-01; no EAP on file"},
+  {id:"D-028",name:"Big Bass Lake Dam",county:"Clarion",hazard:3,owner:"Big Bass Lake Community Assoc.",otype:"Private",phone:"(814) 752-2200",stream:"Unnamed tributary",built:1964,height:22,size:"small",eap:"none",status:"draft",notes:"Owner engaged consultant; draft in progress"},
+  {id:"D-029",name:"Shohola Lake Dam",county:"Pike",hazard:3,owner:"PADCNR",otype:"State",phone:"(570) 296-9751",stream:"Shohola Creek",built:1967,height:32,size:"small",eap:"current",status:"approved",notes:"Delaware State Forest area"},
+  {id:"D-030",name:"Elysburg Dam",county:"Northumberland",hazard:3,owner:"Knoebels Amusement Resort",otype:"Private",phone:"(570) 672-2572",stream:"Mugser Run",built:1975,height:18,size:"small",eap:"none",status:"not_started",notes:"Owner disputes hazard classification"},
+  {id:"D-031",name:"Adam T. Bower Memorial Dam",county:"Snyder",hazard:2,owner:"Commonwealth of PA",otype:"State",phone:"(570) 837-3000",stream:"Middle Creek",built:1968,height:39,size:"small",eap:"current",status:"approved",notes:"Lake Augusta; Sunbury area"},
+  {id:"D-032",name:"Harveys Lake Dam",county:"Luzerne",hazard:2,owner:"Harveys Lake Authority",otype:"Municipal",phone:"(570) 639-3805",stream:"Outlet Creek",built:1892,height:26,size:"small",eap:"pending",status:"revision",notes:"Returned: inundation map incomplete"},
+  {id:"D-033",name:"Gouldsboro State Park Dam",county:"Wayne",hazard:3,owner:"PADCNR",otype:"State",phone:"(570) 894-8336",stream:"Lehigh River headwaters",built:1919,height:30,size:"small",eap:"current",status:"approved",notes:"Gouldsboro Lake; state park"},
+  {id:"D-034",name:"Lackawanna Lake Dam",county:"Lackawanna",hazard:2,owner:"Lackawanna County",otype:"Municipal",phone:"(570) 963-6800",stream:"Lackawanna River tributary",built:1971,height:44,size:"medium",eap:"current",status:"approved",notes:"Lackawanna State Park; county managed"},
+  {id:"D-035",name:"Allegheny R. Lock & Dam No.6",county:"Venango",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Allegheny River",built:1938,height:27,size:"medium",eap:"current",status:"approved",notes:"Navigation dam; run-of-river"},
+  {id:"D-036",name:"Woodcock Creek Lake Dam",county:"Crawford",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Woodcock Creek",built:1975,height:127,size:"large",eap:"current",status:"approved",notes:"Crawford County flood control"},
+  {id:"D-037",name:"Loyalhanna Lake Dam",county:"Westmoreland",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Loyalhanna Creek",built:1943,height:108,size:"large",eap:"current",status:"approved",notes:"Westmoreland County flood control"},
+  {id:"D-038",name:"Stony Creek Lake Dam",county:"Somerset",hazard:1,owner:"USACE Pittsburgh District",otype:"USACE",phone:"(412) 395-7500",stream:"Stony Creek",built:1949,height:119,size:"large",eap:"current",status:"approved",notes:"Somerset County; upstream of Johnstown"},
+  {id:"D-039",name:"Curwensville Lake Dam",county:"Clearfield",hazard:1,owner:"USACE Baltimore District",otype:"USACE",phone:"(814) 765-9755",stream:"West Branch Susquehanna",built:1965,height:130,size:"large",eap:"pending",status:"in_review",notes:"Clearfield County; under PEMA review"},
+  {id:"D-040",name:"Piney Dam",county:"Clarion",hazard:2,owner:"Clarion River Power",otype:"Private",phone:"(814) 226-8100",stream:"Clarion River",built:1924,height:53,size:"medium",eap:"current",status:"approved",notes:"Hydroelectric; Piney Reservoir"},
+  {id:"D-041",name:"Marsh Creek Lake Dam",county:"Chester",hazard:1,owner:"PADCNR",otype:"State",phone:"(610) 458-5119",stream:"Marsh Creek",built:1974,height:115,size:"large",eap:"current",status:"approved",notes:"Marsh Creek State Park"},
+  {id:"D-042",name:"Chambers Lake Dam",county:"Chester",hazard:2,owner:"Chester Water Authority",otype:"Municipal",phone:"(610) 876-8181",stream:"Taylor Run",built:1888,height:44,size:"medium",eap:"current",status:"approved",notes:"Historic stone masonry dam"},
+  {id:"D-043",name:"Lake Marburg Dam",county:"York",hazard:1,owner:"PADCNR",otype:"State",phone:"(717) 637-2816",stream:"Codorus Creek",built:1967,height:76,size:"large",eap:"current",status:"approved",notes:"Codorus State Park; 1,275-acre lake"},
+  {id:"D-044",name:"Lake Williams Dam",county:"York",hazard:1,owner:"City of York",otype:"Municipal",phone:"(717) 845-1601",stream:"Codorus Creek",built:1912,height:60,size:"large",eap:"current",status:"approved",notes:"York City water supply reservoir"},
+  {id:"D-045",name:"Octoraro Reservoir Dam",county:"Chester/Lancaster",hazard:1,owner:"Octoraro Water Authority",otype:"Municipal",phone:"(717) 529-2600",stream:"Octoraro Creek",built:1911,height:68,size:"large",eap:"current",status:"approved",notes:"Regional water supply"},
+];
+
+// ── State ─────────────────────────────────────────────────────────────────
+let filters = { hazard: new Set([1,2,3]), eap: new Set(['current','pending','none']),
+                status: new Set(['approved','in_review','submitted','revision','draft','not_started']),
+                owner: new Set(['USACE','State','Municipal','Private']), search: '' };
+let sortKey = 'id', sortDir = 1;
+let currentPage = 'overview';
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const statusLabel = s => ({not_started:'Not Started',draft:'Draft',submitted:'Submitted',
+  in_review:'In Review',revision:'Revision Req.',approved:'Approved'}[s]||s);
+const eapLabel = e => ({current:'Current',pending:'Pending',none:'Not Filed'}[e]||e);
+const hazLabel = h => h===1?'Cat 1 – High':h===2?'Cat 2 – Significant':'Cat 3 – Low';
+const statusPill = s => {
+  const map={approved:'pill-green',in_review:'pill-orange',submitted:'pill-purple',
+             revision:'pill-red',draft:'pill-blue',not_started:'pill-gray'};
+  return `<span class="pill ${map[s]||'pill-gray'}">${statusLabel(s)}</span>`;
+};
+const eapPill = e => {
+  const m={current:'pill-green',pending:'pill-orange',none:'pill-red'};
+  return `<span class="pill ${m[e]||'pill-gray'}">${eapLabel(e)}</span>`;
+};
+const hazPill = h => {
+  const m={1:'pill-red',2:'pill-orange',3:'pill-green'};
+  return `<span class="pill ${m[h]||'pill-gray'}">${hazLabel(h)}</span>`;
+};
+
+function getFiltered() {
+  return ALL_DAMS.filter(d =>
+    filters.hazard.has(d.hazard) &&
+    filters.eap.has(d.eap) &&
+    filters.status.has(d.status) &&
+    filters.owner.has(d.otype) &&
+    (!filters.search || d.name.toLowerCase().includes(filters.search) ||
+     d.county.toLowerCase().includes(filters.search) ||
+     d.owner.toLowerCase().includes(filters.search))
+  );
+}
+
+function cnt(field, val, data=ALL_DAMS) { return data.filter(d=>d[field]===val).length; }
+
+// ── Donut SVG ─────────────────────────────────────────────────────────────
+function drawDonut(svgId, segments, total) {
+  const svg = $(svgId); if(!svg) return;
+  svg.innerHTML = '';
+  const cx=55,cy=55,r=38,ri=22;
+  let angle = -Math.PI/2;
+  if(total===0){
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',cx);c.setAttribute('cy',cy);c.setAttribute('r',r);
+    c.setAttribute('fill','none');c.setAttribute('stroke','#EDEBE9');c.setAttribute('stroke-width',r-ri);
+    svg.appendChild(c); return;
+  }
+  segments.forEach(({val,color,label}) => {
+    if(val===0) return;
+    const a = (val/total)*Math.PI*2;
+    const x1=cx+r*Math.cos(angle), y1=cy+r*Math.sin(angle);
+    const x2=cx+r*Math.cos(angle+a), y2=cy+r*Math.sin(angle+a);
+    const xi1=cx+ri*Math.cos(angle), yi1=cy+ri*Math.sin(angle);
+    const xi2=cx+ri*Math.cos(angle+a), yi2=cy+ri*Math.sin(angle+a);
+    const lg = a>Math.PI?1:0;
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M${xi1},${yi1} L${x1},${y1} A${r},${r} 0 ${lg},1 ${x2},${y2} L${xi2},${yi2} A${ri},${ri} 0 ${lg},0 ${xi1},${yi1} Z`);
+    path.setAttribute('fill',color);
+    path.style.cursor='pointer';
+    path.style.transition='opacity .15s';
+    path.addEventListener('mouseenter',()=>path.setAttribute('opacity','0.85'));
+    path.addEventListener('mouseleave',()=>path.setAttribute('opacity','1'));
+    svg.appendChild(path);
+    angle += a;
+  });
+  // Center text
+  const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+  txt.setAttribute('x',cx);txt.setAttribute('y',cy+4);
+  txt.setAttribute('text-anchor','middle');txt.setAttribute('font-size','18');
+  txt.setAttribute('font-weight','300');txt.setAttribute('fill','#252423');
+  txt.textContent=total; svg.appendChild(txt);
+}
+
+function buildLegend(legendId, segments, total) {
+  const el = $(legendId); if(!el) return;
+  el.innerHTML = segments.map(({val,color,label})=>`
+    <div class="dl-row">
+      <div class="dl-dot" style="background:${color}"></div>
+      <div class="dl-label">${label}</div>
+      <div class="dl-val">${val}</div>
+      <div class="dl-pct">${total?Math.round(val/total*100)+'%':''}</div>
+    </div>`).join('');
+}
+
+// ── Bar chart (horizontal) ────────────────────────────────────────────────
+function drawBar(elId, rows, maxVal) {
+  const el=$(elId); if(!el) return;
+  const mx = maxVal || Math.max(...rows.map(r=>r.val),1);
+  el.innerHTML = rows.map(({label,val,color,highlight})=>`
+    <div class="bar-row ${highlight?'highlighted':''}">
+      <div class="bar-label" title="${label}">${label}</div>
+      <div class="bar-bg">
+        <div class="bar-fill" style="width:${val/mx*100}%;background:${color||'var(--pbi-blue)'}"></div>
+        <span class="bar-val ${val/mx>0.6?'light':''}">${val}</span>
+      </div>
+      <div class="bar-count">${val}</div>
+    </div>`).join('');
+}
+
+// ── Column chart ──────────────────────────────────────────────────────────
+function drawCol(elId, cols, color='#118DFF') {
+  const el=$(elId); if(!el) return;
+  const mx = Math.max(...cols.map(c=>c.val),1);
+  el.innerHTML = cols.map(({label,val,c})=>`
+    <div class="col-wrap">
+      <div class="col-val">${val||''}</div>
+      <div class="col-bar" style="height:${Math.max(val/mx*100,2)}%;background:${c||color}"></div>
+      <div class="col-lbl" title="${label}">${label}</div>
+    </div>`).join('');
+}
+
+// ── Stacked bar ───────────────────────────────────────────────────────────
+function drawStacked(elId, rows) {
+  const el=$(elId); if(!el) return;
+  el.innerHTML = rows.map(({label,segs})=>{
+    const total = segs.reduce((s,g)=>s+g.val,0)||1;
+    return `<div class="stacked-row">
+      <div class="stacked-label">${label}</div>
+      <div class="stacked-bar">
+        ${segs.map(g=>`<div class="stacked-seg" style="width:${g.val/total*100}%;background:${g.color}" title="${g.label}: ${g.val}">${g.val>1?g.val:''}</div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Update all visuals ────────────────────────────────────────────────────
+function updateAll() {
+  const data = getFiltered();
+  const total = data.length;
+
+  // KPIs
+  $('kv-total').textContent    = total;
+  $('kv-hh').textContent       = cnt('hazard',1,data);
+  $('kv-approved').textContent = cnt('status','approved',data);
+  const action = cnt('status','not_started',data)+cnt('status','revision',data);
+  $('kv-action').textContent   = action;
+  const compPct = total ? Math.round(cnt('status','approved',data)/total*100) : 0;
+  $('kd-compliance').textContent = `${compPct}% compliance rate`;
+  $('kd-hh').textContent = `${cnt('hazard',1,data)} of ${total} dams`;
+  if(action>0){ $('kd-action').style.display='inline-flex'; $('kd-action').textContent=`${action} need attention`; }
+  else { $('kd-action').style.display='none'; }
+
+  // Filter badge counts
+  [1,2,3].forEach(h=>{ const el=$(`cnt-h${h}`); if(el) el.textContent=cnt('hazard',h,ALL_DAMS); });
+  [{k:'ec',v:'current'},{k:'ep',v:'pending'},{k:'en',v:'none'}].forEach(({k,v})=>{
+    const el=$(`cnt-${k}`); if(el) el.textContent=ALL_DAMS.filter(d=>d.eap===v).length;
+  });
+  [['sa','approved'],['sir','in_review'],['ss','submitted'],['srv','revision'],['sd','draft'],['sns','not_started']].forEach(([k,v])=>{
+    const el=$(`cnt-${k}`); if(el) el.textContent=ALL_DAMS.filter(d=>d.status===v).length;
+  });
+  [['ou','USACE'],['os','State'],['om','Municipal'],['op','Private']].forEach(([k,v])=>{
+    const el=$(`cnt-${k}`); if(el) el.textContent=ALL_DAMS.filter(d=>d.otype===v).length;
+  });
+
+  // Filter indicator
+  const isFiltered = total < ALL_DAMS.length;
+  $('filterIndicator').style.display = isFiltered ? 'flex' : 'none';
+  $('filterText').textContent = `${total} of ${ALL_DAMS.length} dams`;
+
+  // Workflow bar
+  const wfData = [
+    {label:'Not Started', val:cnt('status','not_started',data), color:'#A19F9D'},
+    {label:'Draft',        val:cnt('status','draft',data),       color:'#118DFF'},
+    {label:'Submitted',    val:cnt('status','submitted',data),   color:'#5C2D91'},
+    {label:'In Review',    val:cnt('status','in_review',data),   color:'#F7630C'},
+    {label:'Revision Req.',val:cnt('status','revision',data),    color:'#C50F1F'},
+    {label:'Approved',     val:cnt('status','approved',data),    color:'#107C10'},
+  ];
+  drawBar('chart-workflow', wfData);
+  drawBar('chart-workflow-eap', wfData);
+
+  // Hazard donut
+  const hazSegs=[{val:cnt('hazard',1,data),color:'#C50F1F',label:'Cat 1 – High'},
+                 {val:cnt('hazard',2,data),color:'#F7630C',label:'Cat 2 – Significant'},
+                 {val:cnt('hazard',3,data),color:'#107C10',label:'Cat 3 – Low'}];
+  drawDonut('donut-hazard',hazSegs,total);
+  buildLegend('legend-hazard',hazSegs,total);
+
+  // EAP donut
+  const eapSegs=[{val:cnt('eap','current',data),color:'#107C10',label:'Current'},
+                 {val:cnt('eap','pending',data), color:'#F7630C',label:'Pending'},
+                 {val:cnt('eap','none',data),    color:'#C50F1F',label:'Not Filed'}];
+  drawDonut('donut-eap',eapSegs,total);
+  buildLegend('legend-eap',eapSegs,total);
+
+  // Owner donut
+  const ownerSegs=[{val:cnt('otype','USACE',data),    color:'#0B6FD4',label:'USACE'},
+                   {val:cnt('otype','State',data),    color:'#107C10',label:'State'},
+                   {val:cnt('otype','Municipal',data),color:'#5C2D91',label:'Municipal'},
+                   {val:cnt('otype','Private',data),  color:'#F7630C',label:'Private'}];
+  drawDonut('donut-owner',ownerSegs,total);
+  buildLegend('legend-owner',ownerSegs,total);
+
+  // Stacked hazard × EAP
+  const stackedRows=[1,2,3].map(h=>({
+    label: hazLabel(h),
+    segs:[
+      {val:data.filter(d=>d.hazard===h&&d.eap==='current').length, color:'#107C10',label:'Current'},
+      {val:data.filter(d=>d.hazard===h&&d.eap==='pending').length, color:'#F7630C',label:'Pending'},
+      {val:data.filter(d=>d.hazard===h&&d.eap==='none').length,    color:'#C50F1F',label:'Not Filed'},
+    ]
+  }));
+  drawStacked('chart-stacked', stackedRows);
+  drawStacked('chart-haz-stacked', stackedRows);
+
+  // Height distribution
+  const buckets=[
+    {label:'<25ft',  fn:h=>h<25,   c:'#BFDBFE'},
+    {label:'25–50',  fn:h=>h>=25&&h<50,  c:'#93C5FD'},
+    {label:'50–100', fn:h=>h>=50&&h<100, c:'#60A5FA'},
+    {label:'100–150',fn:h=>h>=100&&h<150,c:'#3B82F6'},
+    {label:'150–200',fn:h=>h>=150&&h<200,c:'#2563EB'},
+    {label:'>200ft', fn:h=>h>=200, c:'#1D4ED8'},
+  ];
+  drawCol('chart-height', buckets.map(b=>({label:b.label,val:data.filter(d=>b.fn(d.height)).length,c:b.c})));
+
+  // Decade chart
+  const decades={};
+  data.forEach(d=>{ if(d.built){ const dec=Math.floor(d.built/10)*10; decades[dec]=(decades[dec]||0)+1; }});
+  drawCol('chart-decade',Object.entries(decades).sort((a,b)=>a[0]-b[0]).map(([dec,v])=>({label:`${dec}s`,val:v,c:'#F2C811'})),'#F2C811');
+
+  // Owner bar
+  drawBar('chart-owner-bar',[
+    {label:'USACE',    val:cnt('otype','USACE',data),    color:'#0B6FD4'},
+    {label:'State',    val:cnt('otype','State',data),    color:'#107C10'},
+    {label:'Municipal',val:cnt('otype','Municipal',data),color:'#5C2D91'},
+    {label:'Private',  val:cnt('otype','Private',data),  color:'#F7630C'},
+  ]);
+
+  // Action table
+  const actionDams = data.filter(d=>d.hazard===1&&(d.status==='not_started'||d.status==='revision'||d.eap==='none'));
+  const tblAction = $('tbl-action');
+  if(tblAction){
+    const tbody = tblAction.querySelector('tbody');
+    tbody.innerHTML = actionDams.length===0
+      ? `<tr><td colspan="8" style="text-align:center;color:#107C10;padding:16px;font-weight:600">✓ No high-hazard dams currently require EAP action</td></tr>`
+      : actionDams.map(d=>`<tr>
+          <td style="font-weight:600;font-family:monospace">${d.id}</td>
+          <td style="font-weight:600">${d.name}</td>
+          <td>${d.county}</td>
+          <td>${d.owner}</td>
+          <td>${d.height} ft</td>
+          <td>${eapPill(d.eap)}</td>
+          <td>${statusPill(d.status)}</td>
+          <td style="color:var(--pbi-text2);font-size:10px">${d.notes}</td>
+        </tr>`).join('');
+  }
+
+  // Hazard table
+  const tblHaz = $('tbl-hazard');
+  if(tblHaz){
+    const tbody = tblHaz.querySelector('tbody');
+    tbody.innerHTML = data.map(d=>`<tr>
+      <td style="font-family:monospace;font-size:10px">${d.id}</td>
+      <td style="font-weight:600">${d.name}</td>
+      <td>${d.county}</td>
+      <td>${hazPill(d.hazard)}</td>
+      <td>${d.height}</td>
+      <td style="font-size:10px">${d.owner}</td>
+      <td>${eapPill(d.eap)}</td>
+      <td>${statusPill(d.status)}</td>
+    </tr>`).join('');
+  }
+
+  // Registry table
+  const sorted = [...data].sort((a,b)=>{
+    let av=a[sortKey], bv=b[sortKey];
+    if(typeof av==='string') av=av.toLowerCase(), bv=bv.toLowerCase();
+    return av<bv?-sortDir:av>bv?sortDir:0;
+  });
+  const tblReg = $('tbl-registry');
+  if(tblReg){
+    tblReg.querySelector('tbody').innerHTML = sorted.map(d=>`<tr>
+      <td style="font-family:monospace;font-size:10px">${d.id}</td>
+      <td style="font-weight:600">${d.name}</td>
+      <td>${d.county}</td>
+      <td>${hazPill(d.hazard)}</td>
+      <td>${d.height}</td>
+      <td style="font-size:10px">${d.owner}</td>
+      <td>${eapPill(d.eap)}</td>
+      <td>${statusPill(d.status)}</td>
+      <td style="font-size:10px;color:var(--pbi-text2)">${d.stream}</td>
+      <td>${d.built}</td>
+    </tr>`).join('');
+    const rc=$('reg-count'); if(rc) rc.textContent=data.length;
+  }
+}
+
+// ── Interaction ────────────────────────────────────────────────────────────
+function toggleChip(el) {
+  const filter = el.dataset.filter;
+  const raw    = el.dataset.val;
+  const val    = filter==='hazard' ? parseInt(raw) : raw;
+  el.classList.toggle('on');
+  if(filters[filter].has(val)) filters[filter].delete(val);
+  else filters[filter].add(val);
+  updateAll();
+}
+
+function clearAllFilters() {
+  filters = { hazard:new Set([1,2,3]), eap:new Set(['current','pending','none']),
+              status:new Set(['approved','in_review','submitted','revision','draft','not_started']),
+              owner:new Set(['USACE','State','Municipal','Private']), search:'' };
+  document.querySelectorAll('.fp-chip').forEach(c=>c.classList.add('on'));
+  document.querySelectorAll('.fp-search').forEach(i=>i.value='');
+  updateAll();
+}
+
+function applySearch(val) {
+  filters.search = val.toLowerCase();
+  // sync both search boxes
+  document.querySelectorAll('.fp-search').forEach(i=>{ if(i.value!==val) i.value=val; });
+  updateAll();
+}
+
+function setPage(id, el) {
+  currentPage = id;
+  document.querySelectorAll('.canvas').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.page-tab').forEach(t=>t.classList.remove('active'));
+  $('page-'+id)?.classList.add('active');
+  el.classList.add('active');
+  updateAll();
+}
+
+function setNav(el) {
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function toggleFilterPane() {
+  $('filterPane').classList.toggle('collapsed');
+}
+
+function sortTable(key) {
+  if(sortKey===key) sortDir=-sortDir; else { sortKey=key; sortDir=1; }
+  updateAll();
+}
+
+function exportCSV() {
+  const data = getFiltered();
+  const hdr = ['DEP ID','Name','County','Hazard','Owner','Phone','Stream','Built','Height ft','Size','EAP Status','Workflow','Notes'];
+  const rows = data.map(d=>[d.id,d.name,d.county,d.hazard,d.owner,d.phone,d.stream,d.built,d.height,d.size,d.eap,d.status,d.notes]);
+  const csv  = [hdr,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a    = document.createElement('a');
+  a.href     = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download = 'pa_dam_safety_eap.csv';
+  a.click();
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+updateAll();
+</script>
+</body>
+</html>
